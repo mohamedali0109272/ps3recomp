@@ -22,6 +22,10 @@ set "INPUT=%~1"
 set "ISO_ENTRY=%~2"
 set "OUT_APK=%~3"
 
+REM Default JAVA_HOME to the JDK bundled with Android Studio if nothing is set.
+if not defined JAVA_HOME if exist "%ProgramFiles%\Android\Android Studio\jbr\bin\java.exe" set "JAVA_HOME=%ProgramFiles%\Android\Android Studio\jbr"
+if defined JAVA_HOME set "PATH=%JAVA_HOME%\bin;%PATH%"
+
 if "%INPUT%"=="" goto :usage
 if not exist "%INPUT%" (
     echo error: input not found: %INPUT%
@@ -42,6 +46,9 @@ if /i not "%~x1"==".iso" if /i not "%~x1"==".elf" (
 
 REM Fail fast on missing tools, before spending time on the host build.
 where cmake >nul 2>&1 || (echo error: cmake not found in PATH & exit /b 1)
+
+REM Default to the standard Android Studio SDK location if nothing is set.
+if "%ANDROID_HOME%"=="" if "%ANDROID_SDK_ROOT%"=="" if exist "%LOCALAPPDATA%\Android\Sdk\" set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
 
 set "SDK=%ANDROID_HOME%"
 if "%SDK%"=="" set "SDK=%ANDROID_SDK_ROOT%"
