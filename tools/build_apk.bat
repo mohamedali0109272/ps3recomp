@@ -101,6 +101,8 @@ mkdir "%WORK%" || (echo error: could not create %WORK% & exit /b 1)
 REM 1. Build the host recompiler.
 set "BUILD=%ROOT%\build-win"
 echo ==^> Building host recompiler
+REM Start clean so a cache from a different generator cannot block the configure.
+if exist "%BUILD%" rmdir /s /q "%BUILD%"
 cmake -S "%ROOT%" -B "%BUILD%" %GENARGS% -DPS3RECOMP_BUILD_TESTS=OFF
 if errorlevel 1 goto :fail
 cmake --build "%BUILD%" --config Release --target ps3recomp
