@@ -5,10 +5,11 @@ REM Usage:
 REM   tools\build_apk.bat <input.iso|input.elf> [iso_entry_path] [output.apk]
 REM
 REM Requirements:
-REM   - cmake 3.22+ and a C++20 compiler (Visual Studio Build Tools or MinGW)
+REM   - cmake 3.22+ and Visual Studio 2019/2022 with the "Desktop development with C++" workload
 REM   - ANDROID_HOME (or ANDROID_SDK_ROOT) pointing at an Android SDK
 REM   - Android NDK under %ANDROID_HOME%\ndk (or set ANDROID_NDK_HOME)
 REM   - gradle on PATH, or android\gradlew.bat
+REM   - JAVA_HOME pointing at a JDK (Android Studio's jbr folder works)
 REM
 REM Output: out\ps3recomp.apk (debug-signed, sideloadable) unless a path is given.
 
@@ -70,18 +71,36 @@ if exist "%ROOT%\android\gradlew.bat" (
     set "GRADLE=gradle"
 )
 
+REM Find the Visual Studio C++ toolchain so CMake doesn't fall back to nmake.
+set "VSYEAR="
+set "VSGEN="
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if exist "%VSWHERE%" (
+    for /f "usebackq delims=" %%Y in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property catalog_productLineVersion`) do set "VSYEAR=%%Y"
+)
+if "%VSYEAR%"=="2022" set "VSGEN=Visual Studio 17 2022"
+if "%VSYEAR%"=="2019" set "VSGEN=Visual Studio 16 2019"
+if defined VSGEN (
+    echo ==^> Using CMake generator: %VSGEN%
+    set GENARGS=-G "%VSGEN%" -A x64
+) else (
+    echo warning: Visual Studio C++ tools not detected; using CMake's default generator
+    set "GENARGS="
+)
+
 set "WORK=%TEMP%\ps3recomp_%RANDOM%%RANDOM%"
 mkdir "%WORK%" || (echo error: could not create %WORK% & exit /b 1)
 
 REM 1. Build the host recompiler.
+set "BUILD=%ROOT%\build-win"
 echo ==^> Building host recompiler
-cmake -S "%ROOT%" -B "%ROOT%\build" -DPS3RECOMP_BUILD_TESTS=OFF >nul
+cmake -S "%ROOT%" -B "%BUILD%" %GENARGS% -DPS3RECOMP_BUILD_TESTS=OFF
 if errorlevel 1 goto :fail
-cmake --build "%ROOT%\build" --config Release --target ps3recomp
+cmake --build "%BUILD%" --config Release --target ps3recomp
 if errorlevel 1 goto :fail
 
-set "RECOMP=%ROOT%\build\Release\ps3recomp.exe"
-if not exist "%RECOMP%" set "RECOMP=%ROOT%\build\ps3recomp.exe"
+set "RECOMP=%BUILD%\Release\ps3recomp.exe"
+if not exist "%RECOMP%" set "RECOMP=%BUILD%\ps3recomp.exe"
 if not exist "%RECOMP%" (
     echo error: ps3recomp.exe not found after build
     goto :fail
